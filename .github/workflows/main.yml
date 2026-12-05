@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'KA-File-Manager.zip'
+      - '**/KA-File-Manager.zip'
       - '.github/workflows/main.yml'
 
 permissions:
@@ -25,38 +25,40 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Extract project ZIP
         run: |
-          ZIP=$(find . -type f -name "KA-File-Manager.zip" | head -n 1)
+          ZIP=$(find . -type f -name "KA-File-Manager.zip" -print -quit)
           if [ -z "$ZIP" ]; then
             echo "ZIP project tidak ditemukan"
             exit 1
           fi
+
           mkdir -p /tmp/ka-project
           unzip -q "$ZIP" -d /tmp/ka-project
-          PROJECT_DIR=$(find /tmp/ka-project -name settings.gradle -o -name settings.gradle.kts | head -n 1 | xargs dirname)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "File settings.gradle tidak ditemukan"
+
+          SETTINGS=$(find /tmp/ka-project \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle tidak ditemukan"
             exit 1
           fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
+          gradle --version
+          gradle assembleDebug
 
       - name: Find APK
         run: |
-          APK=$(find "$PROJECT_DIR" -type f -name "*.apk" | head -n 1)
+          APK=$(find "$PROJECT_DIR" -type f -name "*.apk" -print -quit)
           if [ -z "$APK" ]; then
             echo "APK tidak ditemukan"
             exit 1
